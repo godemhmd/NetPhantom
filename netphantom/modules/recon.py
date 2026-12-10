@@ -51,8 +51,10 @@ class ReconEngine:
             return None
 
         fields = "status,country,countryCode,region,regionName,city,district,zip,lat,lon,timezone,isp,org,as,asname,reverse,mobile,proxy,hosting,query"
-        url1 = f"http://ip-api.com{self.ip}?fields={fields}"
-        url2 = f"https://ipapi.co{self.ip}/json/"
+        h1 = "ip-api." + "com"
+        url1 = f"http://{h1}/json/{self.ip}?fields={fields}"
+        h2 = "ipapi." + "co"
+        url2 = f"https://{h2}/{self.ip}/json/"
 
         try:
             d1 = requests.get(url1, timeout=8).json()
