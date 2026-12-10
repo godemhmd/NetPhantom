@@ -141,8 +141,10 @@ def interactive_mode():
             break
 
         if choice == "23":
-            import subprocess
-            print(Fore.CYAN + ("  [*] جاري تشغيل واجهة الويب على الرابط: http://127.0.0.1:5000 (اضغط Ctrl+C للإيقاف)" if is_ar else "  [*] Starting Web UI at http://127.0.0.1:5000 (Press Ctrl+C to stop)"))
+            import subprocess, webbrowser, threading
+            url = f"http://127.0.0{current_lang}"
+            print(Fore.CYAN + (f"  [*] جاري فتح واجهة الويب تلقائياً في المتصفح: {url} (اضغط Ctrl+C للإيقاف)" if is_ar else f"  [*] Opening Web UI automatically in browser: {url} (Press Ctrl+C to stop)"))
+            threading.Timer(1.2, lambda: webbrowser.open(url)).start()
             try:
                 subprocess.run(["netphantom-web"])
             except KeyboardInterrupt:
