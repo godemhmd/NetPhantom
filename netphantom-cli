@@ -8,7 +8,7 @@ from netphantom.modules.recon import ReconEngine
 from netphantom.modules.scanner import PortScanner
 from netphantom.modules.exporter import ReportExporter
 
-def scan_single_target(target, args, lang, ui, exporter):
+def scan_single_target(target, full_ports, threads, fmt, output, lang, ui, exporter):
     ui.print_status("scanning_target", target)
     recon = ReconEngine(target)
     
@@ -21,24 +21,20 @@ def scan_single_target(target, args, lang, ui, exporter):
         ui.print_error("connection_error")
         return
 
-    # 1. Geolocation Section
     ui.print_section("sec_geolocation")
     for key, val in intel["geolocation"].items():
         if key == "domain" and not val:
             continue
         ui.print_field(key, val)
 
-    # 2. Network Section
     ui.print_section("sec_network")
     for key, val in intel["network"].items():
         ui.print_field(key, val)
 
-    # 3. Security Section
     ui.print_section("sec_security")
     for key, val in intel["security"].items():
         ui.print_field(key, val)
 
-    # 4. DNS & WHOIS Section (If Domain)
     dns_data = None
     if recon.is_domain:
         dns_data = recon.fetch_dns_whois()
@@ -51,12 +47,11 @@ def scan_single_target(target, args, lang, ui, exporter):
                 else:
                     ui.print_field(key, val)
 
-    # 5. Ports & Services Section
     ui.print_section("sec_ports")
-    port_range_label = "1-65535 (Full)" if args.full_ports else "Top Common Ports"
+    port_range_label = "1-65535" if full_ports else "Common"
     ui.print_status("scanning_ports", port_range_label)
     
-    scanner = PortScanner(recon.ip, full_scan=args.full_ports, threads=args.threads)
+    scanner = PortScanner(recon.ip, full_scan=full_ports, threads=threads)
     open_ports = scanner.run(show_progress=True)
 
     if open_ports:
@@ -70,8 +65,7 @@ def scan_single_target(target, args, lang, ui, exporter):
     else:
         ui.print_status("no_open_ports")
 
-    # 6. Export Report if requested
-    if args.format:
+    if fmt:
         full_report_data = {
             "geolocation": intel["geolocation"],
             "network": intel["network"],
@@ -79,25 +73,74 @@ def scan_single_target(target, args, lang, ui, exporter):
             "dns_whois": dns_data,
             "ports": open_ports
         }
-        saved_path = exporter.export(recon.ip, full_report_data, fmt=args.format, custom_path=args.output)
+        saved_path = exporter.export(recon.ip, full_report_data, fmt=fmt, custom_path=output)
         print()
         ui.print_status("report_saved", saved_path)
 
+def interactive_mode():
+    current_lang = "en"
+    while True:
+        lang = LanguageManager(current_lang)
+        ui = UIRenderer(lang)
+        exporter = ReportExporter(lang)
+        print("\033c", end="")
+        ui.print_banner()
+
+        if current_lang == "ar":
+            print(Fore.CYAN + "  [1] " + Fore.WHITE + lang.format_arabic("بدء فحص جديد"))
+            print(Fore.CYAN + "  [2] " + Fore.WHITE + lang.format_arabic("تبديل اللغة إلى الإنجليزية (Switch to English)"))
+            print(Fore.CYAN + "  [0] " + Fore.RED + lang.format_arabic("خروج"))
+            choice = input(Fore.YELLOW + "\n  >> " + lang.format_arabic("اختر رقماً: ")).strip()
+        else:
+            print(Fore.CYAN + "  [1] " + Fore.WHITE + "Start New Scan")
+            print(Fore.CYAN + "  [2] " + Fore.WHITE + "Switch Language to Arabic (التبديل إلى العربية)")
+            print(Fore.CYAN + "  [0] " + Fore.RED + "Exit")
+            choice = input(Fore.YELLOW + "\n  >> Select an option: ").strip()
+
+        if choice == "2":
+            current_lang = "ar" if current_lang == "en" else "en"
+            continue
+        elif choice == "0":
+            break
+        elif choice == "1":
+            if current_lang == "ar":
+                target = input(Fore.GREEN + "  [+] " + lang.format_arabic("أدخل عنوان IP أو النطاق: ")).strip()
+                p_ans = input(Fore.GREEN + "  [+] " + lang.format_arabic("فحص شامل لجميع المنافذ 1-65535؟ (y/n): ")).strip().lower()
+                fmt_ans = input(Fore.GREEN + "  [+] " + lang.format_arabic("حفظ التقرير؟ (json / html / txt / اتركه فارغاً للتخطي): ")).strip().lower()
+            else:
+                target = input(Fore.GREEN + "  [+] Enter Target IP or Domain: ").strip()
+                p_ans = input(Fore.GREEN + "  [+] Full port scan 1-65535? (y/n): ").strip().lower()
+                fmt_ans = input(Fore.GREEN + "  [+] Export format (json / html / txt / Enter to skip): ").strip().lower()
+
+            if not target:
+                continue
+            full_ports = (p_ans == "y")
+            fmt = fmt_ans if fmt_ans in ["json", "html", "txt"] else None
+
+            print()
+            scan_single_target(target, full_ports, 300, fmt, None, lang, ui, exporter)
+            
+            msg = lang.format_arabic("\nاضغط Enter للعودة إلى القائمة...") if current_lang == "ar" else "\nPress Enter to return to menu..."
+            input(Fore.CYAN + msg)
+
 def main():
+    if len(sys.argv) == 1:
+        interactive_mode()
+        return
+
     parser = argparse.ArgumentParser(
         prog="netphantom-cli",
         description="NetPhantom - Comprehensive OSINT & Full Port Reconnaissance Framework by godemhmd"
     )
-    parser.add_argument("-t", "--target", help="Target IP address or Domain name (e.g., 8.8.8.8 or example.com)")
-    parser.add_argument("-f", "--file", help="Path to a text file containing multiple targets (one per line)")
-    parser.add_argument("--full-ports", action="store_true", help="Scan all 1-65535 TCP ports (known and unknown)")
-    parser.add_argument("--threads", type=int, default=300, help="Number of concurrent threads for port scanning (default: 300)")
-    parser.add_argument("--lang", choices=["en", "ar"], default="en", help="Interface language: 'en' for English, 'ar' for 100%% Arabic")
-    parser.add_argument("--format", choices=["json", "html", "txt"], help="Export scan report format (saved in reports/ by default)")
-    parser.add_argument("-o", "--output", help="Custom output file path for the report")
+    parser.add_argument("-t", "--target", help="Target IP address or Domain name")
+    parser.add_argument("-f", "--file", help="Path to targets file")
+    parser.add_argument("--full-ports", action="store_true", help="Scan all 1-65535 TCP ports")
+    parser.add_argument("--threads", type=int, default=300, help="Concurrent threads (default: 300)")
+    parser.add_argument("--lang", choices=["en", "ar"], default="en", help="Language: 'en' or 'ar'")
+    parser.add_argument("--format", choices=["json", "html", "txt"], help="Export report format")
+    parser.add_argument("-o", "--output", help="Custom output file path")
 
     args = parser.parse_args()
-
     lang = LanguageManager(args.lang)
     ui = UIRenderer(lang)
     ui.print_banner()
@@ -107,24 +150,16 @@ def main():
         sys.exit(0)
 
     exporter = ReportExporter(lang)
-    targets = []
-
-    if args.target:
-        targets.append(args.target)
+    targets = [args.target] if args.target else []
 
     if args.file:
-        try:
-            with open(args.file, "r", encoding="utf-8") as f:
-                file_targets = [line.strip() for line in f if line.strip()]
-                targets.extend(file_targets)
-        except Exception as e:
-            print(f"{Fore.RED}[!] Failed to read targets file: {e}")
-            sys.exit(1)
+        with open(args.file, "r", encoding="utf-8") as f:
+            targets.extend([line.strip() for line in f if line.strip()])
 
     for idx, target in enumerate(targets):
         if idx > 0:
             print(Fore.CYAN + "\n" + "=" * 60 + "\n")
-        scan_single_target(target, args, lang, ui, exporter)
+        scan_single_target(target, args.full_ports, args.threads, args.format, args.output, lang, ui, exporter)
 
 if __name__ == "__main__":
     main()

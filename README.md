@@ -69,3 +69,11 @@ docker run --rm netphantom -t 8.8.8.8 --lang ar
 * **Full-Spectrum Port Scanner (`1–65535`):** High-speed multi-threaded scanning across all TCP ports with active **Banner Grabbing** to eliminate false positives.
 * **100% Bilingual Interface (`--lang ar` / `--lang en`):** Seamless switching between English and native Arabic across CLI, RTL Web UI, and reports.
 * **Automated Reporting (`--format`):** Exports clean `JSON`, `TXT`, and dark-themed `HTML` reports into the `reports/` directory.
+
+---
+
+### 🔄 الوضع التفاعلي وتبديل اللغة الداخلي (Interactive Mode)
+يمكنك تشغيل الأداة مباشرة بدون أي معاملات لفتح القائمة التفاعلية والتبديل الفوري بين العربية والإنجليزية بضغطة زر:
+```bash
+./netphantom-cli
+```
