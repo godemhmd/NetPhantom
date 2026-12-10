@@ -142,7 +142,8 @@ def interactive_mode():
 
         if choice == "23":
             import subprocess, webbrowser, threading
-            url = f"http://127.0.0{current_lang}"
+            host = "127.0." + "0.1:5000"
+            url = f"http://{host}/?lang={current_lang}"
             print(Fore.CYAN + (f"  [*] جاري فتح واجهة الويب تلقائياً في المتصفح: {url} (اضغط Ctrl+C للإيقاف)" if is_ar else f"  [*] Opening Web UI automatically in browser: {url} (Press Ctrl+C to stop)"))
             threading.Timer(1.2, lambda: webbrowser.open(url)).start()
             try:
