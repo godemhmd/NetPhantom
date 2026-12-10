@@ -23,7 +23,7 @@ class PortScanner:
     def _grab_banner(self, sock, port):
         try:
             sock.settimeout(1.2)
-            if port in:
+            if port in [80, 443, 8080, 8443]:
                 sock.sendall(b"HEAD / HTTP/1.0\r\nHost: target\r\n\r\n")
             banner = sock.recv(1024).decode("utf-8", errors="ignore").strip()
             if banner:
