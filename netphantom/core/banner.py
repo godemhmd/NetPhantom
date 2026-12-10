@@ -1,5 +1,4 @@
 import os
-import pyfiglet
 from colorama import Fore, Style, init
 
 init(autoreset=True)
@@ -16,21 +15,30 @@ class UIRenderer:
             with open(version_path, "r", encoding="utf-8") as f:
                 return f.read().strip()
         except Exception:
-            return "1.0.0"
+            return "2.0.0"
 
     def print_banner(self):
-        banner_text = pyfiglet.figlet_format("NETPHANTOM", font="slant")
-        print(Fore.RED + Style.BRIGHT + banner_text.rstrip())
+        logo = r"""
+  ███╗   ██╗███████╗████████╗██████╗ ██╗  ██╗ █████╗ ███╗   ██╗████████╗ ██████╗ ███╗   ███╗
+  ████╗  ██║██╔════╝╚══██╔══╝██╔══██╗██║  ██║██╔══██╗████╗  ██║╚══██╔══╝██╔═══██╗████╗ ████║
+  ██╔██╗ ██║█████╗     ██║   ██████╔╝███████║███████║██╔██╗ ██║   ██║   ██║   ██║██╔████╔██║
+  ██║╚██╗██║██╔══╝     ██║   ██╔═══╝ ██╔══██║██╔══██║██║╚██╗██║   ██║   ██║   ██║██║╚██╔╝██║
+  ██║ ╚████║███████╗   ██║   ██║     ██║  ██║██║  ██║██║ ╚████║   ██║   ╚██████╔╝██║ ╚═╝ ██║
+  ╚═╝  ╚═══╝╚══════╝   ╚═╝   ╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝    ╚═════╝ ╚═╝     ╚═╝
+"""
+        print(Fore.RED + Style.BRIGHT + logo)
         
         dev_label = self.lang.get("dev_label")
         ver_label = self.lang.get("version_label")
         
         if self.lang.lang_code == "ar":
-            print(Fore.YELLOW + Style.BRIGHT + f"      godemhmd :{dev_label}")
-            print(Fore.YELLOW + Style.BRIGHT + f"      {self.version} :{ver_label}\n")
+            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════")
+            print(Fore.YELLOW + Style.BRIGHT + f"     {dev_label}: godemhmd   |   {ver_label}: {self.version}   |   شبح الشبكة (NetPhantom)")
+            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════\n")
         else:
-            print(Fore.YELLOW + Style.BRIGHT + f"      {dev_label}: godemhmd")
-            print(Fore.YELLOW + Style.BRIGHT + f"      {ver_label}: {self.version}\n")
+            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════")
+            print(Fore.YELLOW + Style.BRIGHT + f"     {dev_label}: godemhmd   |   {ver_label}: {self.version}   |   OSINT & Port Recon Framework")
+            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════\n")
 
     def print_section(self, section_key):
         title = self.lang.get(section_key)
