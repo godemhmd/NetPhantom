@@ -1,6 +1,6 @@
-# 👻 NetPhantom (شبح الشبكة) — الإصدار `v1.0.0`
+# 👻 NetPhantom (شبح الشبكة) — الإصدار `v2.0.0`
 
-**تطوير:** `godemhmd` | **الرخصة:** `GPL-3.0` | **الإصدار الحالي:** `1.0.0` (مُثبت في ملف `VERSION`)
+**تطوير:** `godemhmd` | **الرخصة:** `GPL-3.0` | **الإصدار الحالي:** `2.0.0` (مُثبت في ملف `VERSION`)
 
 ---
 
@@ -62,7 +62,7 @@ docker run --rm netphantom -t 8.8.8.8 --lang ar
 
 ## 🇬🇧 Detailed Description (English)
 
-**NetPhantom** is an open-source, modular OSINT and full-range port reconnaissance framework built in Python by **godemhmd** (Current Release: `v1.0.0`).
+**NetPhantom** is an open-source, modular OSINT and full-range port reconnaissance framework built in Python by **godemhmd** (Current Release: `v2.0.0`).
 
 * **Dual Intelligence Engine:** Automatically resolves IP addresses and domains, extracting Geolocation, ISP, ASN, Reverse DNS, and Proxy/VPN/Hosting detection.
 * **DNS & WHOIS Enumeration:** Queries registrar details, creation/expiration dates, Name Servers (`NS`), and Mail Servers (`MX`).

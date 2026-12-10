@@ -1,165 +1,280 @@
 #!/usr/bin/env python3
-import argparse
-import sys
+import argparse, sys
 from colorama import Fore, Style
 from netphantom.core.lang import LanguageManager
 from netphantom.core.banner import UIRenderer
 from netphantom.modules.recon import ReconEngine
 from netphantom.modules.scanner import PortScanner
 from netphantom.modules.exporter import ReportExporter
+from netphantom.modules.advanced import AdvancedTools
 
-def scan_single_target(target, full_ports, threads, fmt, output, lang, ui, exporter):
+LAST_REPORT = {"target": None, "data": None}
+
+def print_kv(key_label, value, is_ar=False):
+    plus = Fore.GREEN + Style.BRIGHT + "[+]" + Style.RESET_ALL
+    if is_ar:
+        print(f"{plus} {Fore.WHITE}{str(value):<30} : {Fore.YELLOW}{key_label}")
+    else:
+        print(f"{plus} {Fore.WHITE}{str(key_label):<25} : {Fore.YELLOW}{value}")
+
+def run_full_scan(target, full_ports, threads, fmt, output, lang, ui, exporter):
     ui.print_status("scanning_target", target)
     recon = ReconEngine(target)
-    
     if not recon.resolve_target():
         ui.print_error("invalid_target")
         return
-
     intel = recon.fetch_ip_intel()
     if not intel:
         ui.print_error("connection_error")
         return
-
     ui.print_section("sec_geolocation")
-    for key, val in intel["geolocation"].items():
-        if key == "domain" and not val:
-            continue
-        ui.print_field(key, val)
-
+    for k, v in intel["geolocation"].items():
+        if k == "domain" and not v: continue
+        ui.print_field(k, v)
     ui.print_section("sec_network")
-    for key, val in intel["network"].items():
-        ui.print_field(key, val)
-
+    for k, v in intel["network"].items():
+        ui.print_field(k, v)
     ui.print_section("sec_security")
-    for key, val in intel["security"].items():
-        ui.print_field(key, val)
-
-    dns_data = None
-    if recon.is_domain:
-        dns_data = recon.fetch_dns_whois()
-        if dns_data:
-            ui.print_section("sec_dns")
-            for key, val in dns_data.items():
-                if isinstance(val, list):
-                    formatted_list = ", ".join(val) if val else None
-                    ui.print_field(key, formatted_list)
-                else:
-                    ui.print_field(key, val)
-
+    for k, v in intel["security"].items():
+        ui.print_field(k, v)
+    dns_data = recon.fetch_dns_whois() if recon.is_domain else None
+    if dns_data:
+        ui.print_section("sec_dns")
+        for k, v in dns_data.items():
+            ui.print_field(k, ", ".join(v) if isinstance(v, list) and v else v)
     ui.print_section("sec_ports")
-    port_range_label = "1-65535" if full_ports else "Common"
-    ui.print_status("scanning_ports", port_range_label)
-    
+    ui.print_status("scanning_ports", "1-65535" if full_ports else "Common")
     scanner = PortScanner(recon.ip, full_scan=full_ports, threads=threads)
     open_ports = scanner.run(show_progress=True)
-
     if open_ports:
         for item in open_ports:
-            svc = item["service"] if item["service"] else lang.get("val_unknown")
-            plus = Fore.GREEN + Style.BRIGHT + "[+]" + Style.RESET_ALL
-            if lang.lang_code == "ar":
-                print(f"{plus} {Fore.WHITE}{svc:<30} : {Fore.YELLOW}{item['port']}/TCP")
-            else:
-                print(f"{plus} {Fore.WHITE}{str(item['port']) + '/TCP':<15} : {Fore.YELLOW}{svc}")
+            svc = item["service"] or lang.get("val_unknown")
+            print_kv(f"{item['port']}/TCP", svc, lang.lang_code == "ar")
     else:
         ui.print_status("no_open_ports")
-
+    LAST_REPORT["target"] = recon.ip
+    LAST_REPORT["data"] = {"geolocation": intel["geolocation"], "network": intel["network"], "security": intel["security"], "dns_whois": dns_data, "ports": open_ports}
     if fmt:
-        full_report_data = {
-            "geolocation": intel["geolocation"],
-            "network": intel["network"],
-            "security": intel["security"],
-            "dns_whois": dns_data,
-            "ports": open_ports
-        }
-        saved_path = exporter.export(recon.ip, full_report_data, fmt=fmt, custom_path=output)
-        print()
-        ui.print_status("report_saved", saved_path)
+        path = exporter.export(recon.ip, LAST_REPORT["data"], fmt=fmt, custom_path=output)
+        ui.print_status("report_saved", path)
+
+def show_menu(is_ar):
+    if is_ar:
+        print(Fore.CYAN + Style.BRIGHT + "  === [ استطلاع الشبكة وعناوين IP ] ===")
+        print(Fore.WHITE + "   [1]  الفحص الشامل المتكامل (IP + Domain + DNS + Ports)")
+        print(Fore.WHITE + "   [2]  استعلام الموقع الجغرافي الدقيق (Geolocation)")
+        print(Fore.WHITE + "   [3]  فحص مزود الخدمة والشبكة (ISP & ASN)")
+        print(Fore.WHITE + "   [4]  النطاق العكسي (Reverse DNS)")
+        print(Fore.WHITE + "   [5]  كشف البروكسي والشبكات الخاصة (Proxy / VPN)")
+        print(Fore.WHITE + "   [6]  فحص خوادم الاستضافة ومراكز البيانات (Hosting)")
+        print(Fore.WHITE + "   [7]  فحص شامل لحالة الأمان والسمعة (Security Profile)")
+        print(Fore.CYAN + Style.BRIGHT + "\n  === [ فحص النطاقات والمواقع (Domain & Web) ] ===")
+        print(Fore.WHITE + "   [8]  تحويل النطاق إلى عنوان رقمي (Domain to IP)")
+        print(Fore.WHITE + "   [9]  استخراج سجلات الملكية (WHOIS Lookup)")
+        print(Fore.WHITE + "   [10] استخراج خوادم الأسماء (DNS NS Records)")
+        print(Fore.WHITE + "   [11] استخراج خوادم البريد (DNS MX Records)")
+        print(Fore.WHITE + "   [12] استخراج كافة سجلات DNS (A, AAAA, CNAME, TXT)")
+        print(Fore.WHITE + "   [13] تحليل ترويسات الأمان للموقع (HTTP Security Headers)")
+        print(Fore.WHITE + "   [14] فحص شهادة التشفير (SSL / TLS Certificate)")
+        print(Fore.WHITE + "   [15] اكتشاف النطاقات الفرعية (Subdomain Finder)")
+        print(Fore.CYAN + Style.BRIGHT + "\n  === [ مسح المنافذ والخدمات (Port Scanning) ] ===")
+        print(Fore.WHITE + "   [16] الفحص السريع لأشهر المنافذ (Common Ports)")
+        print(Fore.WHITE + "   [17] الفحص الشامل لجميع المنافذ (1 - 65535)")
+        print(Fore.WHITE + "   [18] فحص منفذ محدد أو نطاق مخصص (Custom Ports)")
+        print(Fore.WHITE + "   [19] سحب هوية الخدمات النشطة (Banner Grabbing)")
+        print(Fore.CYAN + Style.BRIGHT + "\n  === [ الأدوات المتقدمة والإدارة ] ===")
+        print(Fore.WHITE + "   [20] الفحص الجماعي من ملف (Bulk File Scan)")
+        print(Fore.WHITE + "   [21] فحص الاتصال والاستجابة (Ping Check)")
+        print(Fore.WHITE + "   [22] تصدير آخر تقرير فحص (HTML / JSON / TXT)")
+        print(Fore.YELLOW + "   [99] تبديل اللغة إلى الإنجليزية")
+        print(Fore.RED + "   [0]  خروج")
+    else:
+        print(Fore.CYAN + Style.BRIGHT + "  === [ IP & Network Reconnaissance ] ===")
+        print(Fore.WHITE + "   [1]  Full Integrated Recon (IP + Domain + DNS + Ports)")
+        print(Fore.WHITE + "   [2]  Precision Geolocation Lookup")
+        print(Fore.WHITE + "   [3]  ISP, Organization & ASN Lookup")
+        print(Fore.WHITE + "   [4]  Reverse DNS Lookup")
+        print(Fore.WHITE + "   [5]  Proxy / VPN Detector")
+        print(Fore.WHITE + "   [6]  Hosting / Datacenter Check")
+        print(Fore.WHITE + "   [7]  Full Security & Threat Profile")
+        print(Fore.CYAN + Style.BRIGHT + "\n  === [ Domain & Web OSINT ] ===")
+        print(Fore.WHITE + "   [8]  Domain to IP Resolver")
+        print(Fore.WHITE + "   [9]  WHOIS Registration Lookup")
+        print(Fore.WHITE + "   [10] DNS Name Servers (NS Records)")
+        print(Fore.WHITE + "   [11] DNS Mail Servers (MX Records)")
+        print(Fore.WHITE + "   [12] All DNS Records (A, AAAA, CNAME, TXT, NS, MX)")
+        print(Fore.WHITE + "   [13] HTTP Security Headers Analyzer")
+        print(Fore.WHITE + "   [14] SSL / TLS Certificate Inspector")
+        print(Fore.WHITE + "   [15] Subdomain Enumeration Finder")
+        print(Fore.CYAN + Style.BRIGHT + "\n  === [ Port & Service Scanning ] ===")
+        print(Fore.WHITE + "   [16] Quick Common Ports Scan")
+        print(Fore.WHITE + "   [17] Full Port Spectrum Scan (1 - 65535)")
+        print(Fore.WHITE + "   [18] Custom Port / Range Scan")
+        print(Fore.WHITE + "   [19] Active Service Banner Grabbing")
+        print(Fore.CYAN + Style.BRIGHT + "\n  === [ Advanced Utilities & Reports ] ===")
+        print(Fore.WHITE + "   [20] Bulk Target Scan from File")
+        print(Fore.WHITE + "   [21] Ping & Connectivity Check")
+        print(Fore.WHITE + "   [22] Export Last Scan Report (HTML / JSON / TXT)")
+        print(Fore.YELLOW + "   [99] Switch Language to Arabic (التبديل إلى العربية)")
+        print(Fore.RED + "   [0]  Exit")
 
 def interactive_mode():
     current_lang = "en"
     while True:
+        is_ar = (current_lang == "ar")
         lang = LanguageManager(current_lang)
         ui = UIRenderer(lang)
         exporter = ReportExporter(lang)
         print("\033c", end="")
         ui.print_banner()
+        show_menu(is_ar)
 
-        if current_lang == "ar":
-            print(Fore.CYAN + "  [1] " + Fore.WHITE + lang.format_arabic("بدء فحص جديد"))
-            print(Fore.CYAN + "  [2] " + Fore.WHITE + lang.format_arabic("تبديل اللغة إلى الإنجليزية"))
-            print(Fore.CYAN + "  [0] " + Fore.RED + lang.format_arabic("خروج"))
-            choice = input(Fore.YELLOW + "\n  >> " + lang.format_arabic("اختر رقماً: ")).strip()
-        else:
-            print(Fore.CYAN + "  [1] " + Fore.WHITE + "Start New Scan")
-            print(Fore.CYAN + "  [2] " + Fore.WHITE + "Switch Language to Arabic (التبديل إلى العربية)")
-            print(Fore.CYAN + "  [0] " + Fore.RED + "Exit")
-            choice = input(Fore.YELLOW + "\n  >> Select an option: ").strip()
+        prompt = "\n  >> اختر رقم الخيار: " if is_ar else "\n  >> Select option number: "
+        choice = input(Fore.YELLOW + Style.BRIGHT + prompt).strip()
 
-        if choice == "2":
+        if choice == "99":
             current_lang = "ar" if current_lang == "en" else "en"
             continue
         elif choice == "0":
             break
-        elif choice == "1":
-            if current_lang == "ar":
-                target = input(Fore.GREEN + "  [+] " + lang.format_arabic("أدخل عنوان IP أو النطاق: ")).strip()
-                p_ans = input(Fore.GREEN + "  [+] " + lang.format_arabic("فحص شامل لجميع المنافذ 1-65535؟ (y/n): ")).strip().lower()
-                fmt_ans = input(Fore.GREEN + "  [+] " + lang.format_arabic("حفظ التقرير؟ (json / html / txt / اتركه فارغاً للتخطي): ")).strip().lower()
+
+        if choice == "22":
+            if not LAST_REPORT["data"]:
+                print(Fore.RED + ("  [!] لا يوجد فحص سابق لتصديره." if is_ar else "  [!] No previous scan data available."))
             else:
-                target = input(Fore.GREEN + "  [+] Enter Target IP or Domain: ").strip()
-                p_ans = input(Fore.GREEN + "  [+] Full port scan 1-65535? (y/n): ").strip().lower()
-                fmt_ans = input(Fore.GREEN + "  [+] Export format (json / html / txt / Enter to skip): ").strip().lower()
+                fmt = input(Fore.GREEN + ("  [+] اختر الصيغة (html / json / txt): " if is_ar else "  [+] Format (html / json / txt): ")).strip().lower()
+                if fmt in ["html", "json", "txt"]:
+                    path = exporter.export(LAST_REPORT["target"], LAST_REPORT["data"], fmt=fmt)
+                    ui.print_status("report_saved", path)
+            input(Fore.CYAN + ("\nاضغط Enter للمتابعة..." if is_ar else "\nPress Enter to continue..."))
+            continue
 
-            if not target:
-                continue
-            full_ports = (p_ans == "y")
-            fmt = fmt_ans if fmt_ans in ["json", "html", "txt"] else None
+        if choice == "20":
+            fpath = input(Fore.GREEN + ("  [+] مسار ملف الأهداف: " if is_ar else "  [+] Targets file path: ")).strip()
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    for t in [l.strip() for l in f if l.strip()]:
+                        run_full_scan(t, False, 300, None, None, lang, ui, exporter)
+            except Exception as e:
+                print(Fore.RED + f"  [!] Error: {e}")
+            input(Fore.CYAN + ("\nاضغط Enter للمتابعة..." if is_ar else "\nPress Enter to continue..."))
+            continue
 
-            print()
-            scan_single_target(target, full_ports, 300, fmt, None, lang, ui, exporter)
-            
-            msg = lang.format_arabic("\nاضغط Enter للعودة إلى القائمة...") if current_lang == "ar" else "\nPress Enter to return to menu..."
-            input(Fore.CYAN + msg)
+        if choice not in [str(i) for i in range(1, 20)] and choice != "21":
+            continue
+
+        target = input(Fore.GREEN + ("  [+] أدخل الهدف (IP أو Domain): " if is_ar else "  [+] Enter Target (IP or Domain): ")).strip()
+        if not target: continue
+        print()
+
+        if choice == "1":
+            run_full_scan(target, False, 300, None, None, lang, ui, exporter)
+        elif choice in ["2", "3", "4", "5", "6", "7"]:
+            recon = ReconEngine(target)
+            if recon.resolve_target():
+                intel = recon.fetch_ip_intel()
+                if intel:
+                    if choice == "2":
+                        ui.print_section("sec_geolocation")
+                        for k, v in intel["geolocation"].items(): ui.print_field(k, v)
+                    elif choice == "3":
+                        ui.print_section("sec_network")
+                        for k in ["asn", "isp", "org"]: ui.print_field(k, intel["network"].get(k))
+                    elif choice == "4":
+                        ui.print_section("sec_network")
+                        ui.print_field("reverse_dns", intel["network"].get("reverse_dns"))
+                    elif choice == "5":
+                        ui.print_section("sec_security")
+                        ui.print_field("is_proxy", intel["security"].get("is_proxy"))
+                    elif choice == "6":
+                        ui.print_section("sec_security")
+                        ui.print_field("is_hosting", intel["security"].get("is_hosting"))
+                    elif choice == "7":
+                        ui.print_section("sec_security")
+                        for k, v in intel["security"].items(): ui.print_field(k, v)
+            else: ui.print_error("invalid_target")
+        elif choice == "8":
+            recon = ReconEngine(target)
+            if recon.resolve_target(): print_kv("العنوان الرقمي" if is_ar else "Target IP", recon.ip, is_ar)
+            else: ui.print_error("invalid_target")
+        elif choice in ["9", "10", "11"]:
+            recon = ReconEngine(target)
+            if recon.resolve_target() and recon.is_domain:
+                dns_data = recon.fetch_dns_whois()
+                ui.print_section("sec_dns")
+                if choice == "9":
+                    for k in ["registrar", "creation_date", "expiration_date"]: ui.print_field(k, dns_data.get(k))
+                elif choice == "10": ui.print_field("name_servers", ", ".join(dns_data.get("name_servers") or []))
+                elif choice == "11": ui.print_field("mx_records", ", ".join(dns_data.get("mx_records") or []))
+            else: ui.print_error("invalid_target")
+        elif choice == "12":
+            clean = target.replace("https://", "").replace("http://", "").split("/")[0]
+            for rtype, vals in AdvancedTools.get_all_dns(clean).items():
+                print_kv(rtype, ", ".join(vals) if vals else lang.get("val_none"), is_ar)
+        elif choice == "13":
+            headers = AdvancedTools.analyze_http_headers(target)
+            if headers:
+                for k, v in headers.items(): print_kv(k, v, is_ar)
+            else: ui.print_error("connection_error")
+        elif choice == "14":
+            cert = AdvancedTools.inspect_ssl(target)
+            if cert:
+                for k, v in cert.items(): print_kv(k, v, is_ar)
+            else: ui.print_error("connection_error")
+        elif choice == "15":
+            subs = AdvancedTools.find_subdomains(target)
+            if subs:
+                for s in subs: print_kv(s["subdomain"], s["ip"], is_ar)
+            else: print(Fore.YELLOW + ("  [-] لا توجد نطاقات فرعية شائعة." if is_ar else "  [-] No subdomains found."))
+        elif choice in ["16", "17", "18", "19"]:
+            recon = ReconEngine(target)
+            if recon.resolve_target():
+                if choice in ["16", "17"]:
+                    ports = PortScanner(recon.ip, full_scan=(choice == "17"), threads=300).run(show_progress=True)
+                    for p in ports: print_kv(f"{p['port']}/TCP", p["service"] or lang.get("val_unknown"), is_ar)
+                elif choice == "18":
+                    p_str = input(Fore.GREEN + ("  [+] المنفذ أو النطاق (80 أو 1-1000): " if is_ar else "  [+] Port or range (80 or 1-1000): ")).strip()
+                    scanner = PortScanner(recon.ip, full_scan=False, threads=200)
+                    if "-" in p_str:
+                        s, e = map(int, p_str.split("-"))
+                        scanner.COMMON_PORTS = list(range(s, e + 1))
+                    else: scanner.COMMON_PORTS = [int(p_str)]
+                    for p in scanner.run(show_progress=True): print_kv(f"{p['port']}/TCP", p["service"] or lang.get("val_unknown"), is_ar)
+                elif choice == "19":
+                    p_num = int(input(Fore.GREEN + ("  [+] رقم المنفذ: " if is_ar else "  [+] Port number: ")).strip())
+                    res = PortScanner(recon.ip)._check_port(p_num)
+                    if res: print_kv(f"{res['port']}/TCP", res["service"] or lang.get("val_unknown"), is_ar)
+                    else: print(Fore.RED + ("  [-] المنفذ مغلق." if is_ar else "  [-] Port closed."))
+            else: ui.print_error("invalid_target")
+        elif choice == "21":
+            out = AdvancedTools.check_ping(target)
+            print(Fore.WHITE + (out if out else ("  [-] لا توجد استجابة." if is_ar else "  [-] Host unreachable.")))
+
+        input(Fore.CYAN + ("\nاضغط Enter للعودة إلى القائمة..." if is_ar else "\nPress Enter to return to menu..."))
 
 def main():
     if len(sys.argv) == 1:
         interactive_mode()
         return
-
-    parser = argparse.ArgumentParser(
-        prog="netphantom-cli",
-        description="NetPhantom - Comprehensive OSINT & Full Port Reconnaissance Framework by godemhmd"
-    )
-    parser.add_argument("-t", "--target", help="Target IP address or Domain name")
-    parser.add_argument("-f", "--file", help="Path to targets file")
-    parser.add_argument("--full-ports", action="store_true", help="Scan all 1-65535 TCP ports")
-    parser.add_argument("--threads", type=int, default=300, help="Concurrent threads (default: 300)")
-    parser.add_argument("--lang", choices=["en", "ar"], default="en", help="Language: 'en' or 'ar'")
-    parser.add_argument("--format", choices=["json", "html", "txt"], help="Export report format")
-    parser.add_argument("-o", "--output", help="Custom output file path")
-
+    parser = argparse.ArgumentParser(prog="netphantom-cli", description="NetPhantom v2.0.0 by godemhmd")
+    parser.add_argument("-t", "--target")
+    parser.add_argument("-f", "--file")
+    parser.add_argument("--full-ports", action="store_true")
+    parser.add_argument("--threads", type=int, default=300)
+    parser.add_argument("--lang", choices=["en", "ar"], default="en")
+    parser.add_argument("--format", choices=["json", "html", "txt"])
+    parser.add_argument("-o", "--output")
     args = parser.parse_args()
     lang = LanguageManager(args.lang)
     ui = UIRenderer(lang)
     ui.print_banner()
-
-    if not args.target and not args.file:
-        parser.print_help()
-        sys.exit(0)
-
     exporter = ReportExporter(lang)
     targets = [args.target] if args.target else []
-
     if args.file:
         with open(args.file, "r", encoding="utf-8") as f:
-            targets.extend([line.strip() for line in f if line.strip()])
-
-    for idx, target in enumerate(targets):
-        if idx > 0:
-            print(Fore.CYAN + "\n" + "=" * 60 + "\n")
-        scan_single_target(target, args.full_ports, args.threads, args.format, args.output, lang, ui, exporter)
+            targets.extend([l.strip() for l in f if l.strip()])
+    for t in targets:
+        run_full_scan(t, args.full_ports, args.threads, args.format, args.output, lang, ui, exporter)
 
 if __name__ == "__main__":
     main()
