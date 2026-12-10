@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+reports/*
+!reports/.gitkeep
+.vscode/
+.idea/
+.DS_Store

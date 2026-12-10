@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+import argparse
+import sys
+from colorama import Fore, Style
+from netphantom.core.lang import LanguageManager
+from netphantom.core.banner import UIRenderer
+from netphantom.modules.recon import ReconEngine
+from netphantom.modules.scanner import PortScanner
+from netphantom.modules.exporter import ReportExporter
+
+def scan_single_target(target, args, lang, ui, exporter):
+    ui.print_status("scanning_target", target)
+    recon = ReconEngine(target)
+    
+    if not recon.resolve_target():
+        ui.print_error("invalid_target")
+        return
+
+    intel = recon.fetch_ip_intel()
+    if not intel:
+        ui.print_error("connection_error")
+        return
+
+    # 1. Geolocation Section
+    ui.print_section("sec_geolocation")
+    for key, val in intel["geolocation"].items():
+        if key == "domain" and not val:
+            continue
+        ui.print_field(key, val)
+
+    # 2. Network Section
+    ui.print_section("sec_network")
+    for key, val in intel["network"].items():
+        ui.print_field(key, val)
+
+    # 3. Security Section
+    ui.print_section("sec_security")
+    for key, val in intel["security"].items():
+        ui.print_field(key, val)
+
+    # 4. DNS & WHOIS Section (If Domain)
+    dns_data = None
+    if recon.is_domain:
+        dns_data = recon.fetch_dns_whois()
+        if dns_data:
+            ui.print_section("sec_dns")
+            for key, val in dns_data.items():
+                if isinstance(val, list):
+                    formatted_list = ", ".join(val) if val else None
+                    ui.print_field(key, formatted_list)
+                else:
+                    ui.print_field(key, val)
+
+    # 5. Ports & Services Section
+    ui.print_section("sec_ports")
+    port_range_label = "1-65535 (Full)" if args.full_ports else "Top Common Ports"
+    ui.print_status("scanning_ports", port_range_label)
+    
+    scanner = PortScanner(recon.ip, full_scan=args.full_ports, threads=args.threads)
+    open_ports = scanner.run(show_progress=True)
+
+    if open_ports:
+        for item in open_ports:
+            svc = item["service"] if item["service"] else lang.get("val_unknown")
+            plus = Fore.GREEN + Style.BRIGHT + "[+]" + Style.RESET_ALL
+            if lang.lang_code == "ar":
+                print(f"{plus} {Fore.WHITE}{svc:<30} : {Fore.YELLOW}{item['port']}/TCP")
+            else:
+                print(f"{plus} {Fore.WHITE}{str(item['port']) + '/TCP':<15} : {Fore.YELLOW}{svc}")
+    else:
+        ui.print_status("no_open_ports")
+
+    # 6. Export Report if requested
+    if args.format:
+        full_report_data = {
+            "geolocation": intel["geolocation"],
+            "network": intel["network"],
+            "security": intel["security"],
+            "dns_whois": dns_data,
+            "ports": open_ports
+        }
+        saved_path = exporter.export(recon.ip, full_report_data, fmt=args.format, custom_path=args.output)
+        print()
+        ui.print_status("report_saved", saved_path)
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="netphantom-cli",
+        description="NetPhantom - Comprehensive OSINT & Full Port Reconnaissance Framework by godemhmd"
+    )
+    parser.add_argument("-t", "--target", help="Target IP address or Domain name (e.g., 8.8.8.8 or example.com)")
+    parser.add_argument("-f", "--file", help="Path to a text file containing multiple targets (one per line)")
+    parser.add_argument("--full-ports", action="store_true", help="Scan all 1-65535 TCP ports (known and unknown)")
+    parser.add_argument("--threads", type=int, default=300, help="Number of concurrent threads for port scanning (default: 300)")
+    parser.add_argument("--lang", choices=["en", "ar"], default="en", help="Interface language: 'en' for English, 'ar' for 100%% Arabic")
+    parser.add_argument("--format", choices=["json", "html", "txt"], help="Export scan report format (saved in reports/ by default)")
+    parser.add_argument("-o", "--output", help="Custom output file path for the report")
+
+    args = parser.parse_args()
+
+    lang = LanguageManager(args.lang)
+    ui = UIRenderer(lang)
+    ui.print_banner()
+
+    if not args.target and not args.file:
+        parser.print_help()
+        sys.exit(0)
+
+    exporter = ReportExporter(lang)
+    targets = []
+
+    if args.target:
+        targets.append(args.target)
+
+    if args.file:
+        try:
+            with open(args.file, "r", encoding="utf-8") as f:
+                file_targets = [line.strip() for line in f if line.strip()]
+                targets.extend(file_targets)
+        except Exception as e:
+            print(f"{Fore.RED}[!] Failed to read targets file: {e}")
+            sys.exit(1)
+
+    for idx, target in enumerate(targets):
+        if idx > 0:
+            print(Fore.CYAN + "\n" + "=" * 60 + "\n")
+        scan_single_target(target, args, lang, ui, exporter)
+
+if __name__ == "__main__":
+    main()

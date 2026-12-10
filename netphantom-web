@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+import argparse
+from flask import Flask, request, render_template_string
+from netphantom.core.lang import LanguageManager
+from netphantom.modules.recon import ReconEngine
+from netphantom.modules.scanner import PortScanner
+from netphantom.modules.exporter import ReportExporter
+
+app = Flask(__name__)
+
+HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="{{ lang_code }}" dir="{{ direction }}">
+<head>
+<meta charset="UTF-8">
+<title>NetPhantom Web UI</title>
+<style>
+  body { background: #0d1117; color: #c9d1d9; font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 20px; direction: {{ direction }}; }
+  .container { max-width: 900px; margin: auto; }
+  .header { display: flex; justify-content: space-between; align-items: center; background: #161b22; padding: 15px 25px; border-radius: 8px; border: 1px solid #30363d; margin-bottom: 20px; }
+  .header h1 { color: #ff4d4d; margin: 0; font-size: 24px; }
+  .header span { color: #e3b341; font-size: 14px; font-weight: bold; }
+  .lang-btn { background: #21262d; color: #58a6ff; border: 1px solid #30363d; padding: 6px 14px; border-radius: 6px; text-decoration: none; font-weight: bold; }
+  .search-box { background: #161b22; padding: 20px; border-radius: 8px; border: 1px solid #30363d; margin-bottom: 20px; }
+  input[type="text"] { width: 65%; padding: 10px; border-radius: 6px; border: 1px solid #30363d; background: #0d1117; color: #fff; font-size: 15px; }
+  button { padding: 10px 20px; background: #238636; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 15px; }
+  button:hover { background: #2ea043; }
+  .options { margin-top: 12px; font-size: 14px; color: #8b949e; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 15px 20px; margin-bottom: 20px; }
+  .card h2 { color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 8px; margin-top: 0; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; text-align: {{ align }}; }
+  th, td { padding: 10px; border-bottom: 1px solid #21262d; }
+  th { color: #8b949e; width: 35%; }
+  td { color: #f0f6fc; font-weight: bold; }
+  .badge { background: #238636; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 13px; }
+  .error { background: #da363322; border: 1px solid #f85149; color: #f85149; padding: 12px; border-radius: 6px; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>NETPHANTOM</h1>
+      <span>{{ strings['dev_label'] }}: godemhmd</span>
+    </div>
+    <a class="lang-btn" href="/?lang={{ 'ar' if lang_code == 'en' else 'en' }}">
+      {{ 'العربية' if lang_code == 'en' else 'English' }}
+    </a>
+  </div>
+
+  <div class="search-box">
+    <form method="POST" action="/?lang={{ lang_code }}">
+      <input type="text" name="target" placeholder="8.8.8.8 / example.com" value="{{ target or '' }}" required>
+      <button type="submit">{{ 'فحص الآن' if lang_code == 'ar' else 'Scan Target' }}</button>
+      <div class="options">
+        <label>
+          <input type="checkbox" name="full_ports" {% if full_ports %}checked{% endif %}>
+          {{ 'فحص شامل لجميع المنافذ (1-65535)' if lang_code == 'ar' else 'Full Port Scan (1-65535)' }}
+        </label>
+      </div>
+    </form>
+  </div>
+
+  {% if error %}
+    <div class="error">{{ error }}</div>
+  {% endif %}
+
+  {% if results %}
+    <div class="card">
+      <h2>{{ strings['sec_geolocation'] }}</h2>
+      <table>
+        {% for k, v in results['geolocation'].items() %}
+          {% if v is not none %}
+            <tr><th>{{ strings[k] }}</th><td>{{ v }}</td></tr>
+          {% endif %}
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>{{ strings['sec_network'] }}</h2>
+      <table>
+        {% for k, v in results['network'].items() %}
+          <tr><th>{{ strings[k] }}</th><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>{{ strings['sec_security'] }}</h2>
+      <table>
+        {% for k, v in results['security'].items() %}
+          <tr><th>{{ strings[k] }}</th><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    {% if results['dns_whois'] %}
+    <div class="card">
+      <h2>{{ strings['sec_dns'] }}</h2>
+      <table>
+        {% for k, v in results['dns_whois'].items() %}
+          <tr><th>{{ strings[k] }}</th><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>{{ strings['sec_ports'] }}</h2>
+      <table>
+        <tr><th>{{ strings['port_header'] }}</th><th>{{ strings['service_header'] }}</th></tr>
+        {% if results['ports'] %}
+          {% for p in results['ports'] %}
+            <tr><td><span class="badge">{{ p['port'] }}/TCP</span></td><td>{{ p['service'] }}</td></tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="2">{{ strings['no_open_ports'] }}</td></tr>
+        {% endif %}
+      </table>
+    </div>
+  {% endif %}
+</div>
+</body>
+</html>"""
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    lang_code = request.args.get("lang", "en")
+    lang = LanguageManager(lang_code)
+    direction = "rtl" if lang.lang_code == "ar" else "ltr"
+    align = "right" if lang.lang_code == "ar" else "left"
+
+    results = None
+    error = None
+    target = ""
+    full_ports = False
+
+    if request.method == "POST":
+        target = request.form.get("target", "").strip()
+        full_ports = "full_ports" in request.form
+
+        recon = ReconEngine(target)
+        if not recon.resolve_target():
+            error = lang.get("invalid_target", raw=True)
+        else:
+            intel = recon.fetch_ip_intel()
+            if not intel:
+                error = lang.get("connection_error", raw=True)
+            else:
+                dns_raw = recon.fetch_dns_whois() if recon.is_domain else None
+                scanner = PortScanner(recon.ip, full_scan=full_ports, threads=300)
+                open_ports = scanner.run(show_progress=False)
+
+                results = {
+                    "geolocation": {k: lang.translate_value(v, raw=True) for k, v in intel["geolocation"].items()},
+                    "network": {k: lang.translate_value(v, raw=True) for k, v in intel["network"].items()},
+                    "security": {k: lang.translate_value(v, raw=True) for k, v in intel["security"].items()},
+                    "dns_whois": {
+                        k: (", ".join(v) if isinstance(v, list) and v else lang.translate_value(v, raw=True))
+                        for k, v in dns_raw.items()
+                    } if dns_raw else None,
+                    "ports": [
+                        {"port": p["port"], "service": p["service"] or lang.get("val_unknown", raw=True)}
+                        for p in open_ports
+                    ]
+                }
+
+    return render_template_string(
+        HTML_TEMPLATE,
+        lang_code=lang.lang_code,
+        direction=direction,
+        align=align,
+        strings=lang.strings,
+        results=results,
+        error=error,
+        target=target,
+        full_ports=full_ports
+    )
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="NetPhantom Web Interface by godemhmd")
+    parser.add_argument("--host", default="127.0.0.1", help="Host IP to bind (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=5000, help="Port to listen on (default: 5000)")
+    args = parser.parse_args()
+    app.run(host=args.host, port=args.port)

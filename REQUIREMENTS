@@ -1,0 +1,8 @@
+requests>=2.31.0
+colorama>=0.4.6
+pyfiglet>=1.0.2
+dnspython>=2.4.2
+python-whois>=0.8.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.4.2
+flask>=3.0.0
