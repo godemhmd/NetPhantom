@@ -19,12 +19,12 @@ class UIRenderer:
 
     def print_banner(self):
         logo = r"""
-  ███╗   ██╗███████╗████████╗██████╗ ██╗  ██╗ █████╗ ███╗   ██╗████████╗ ██████╗ ███╗   ███╗
-  ████╗  ██║██╔════╝╚══██╔══╝██╔══██╗██║  ██║██╔══██╗████╗  ██║╚══██╔══╝██╔═══██╗████╗ ████║
-  ██╔██╗ ██║█████╗     ██║   ██████╔╝███████║███████║██╔██╗ ██║   ██║   ██║   ██║██╔████╔██║
-  ██║╚██╗██║██╔══╝     ██║   ██╔═══╝ ██╔══██║██╔══██║██║╚██╗██║   ██║   ██║   ██║██║╚██╔╝██║
-  ██║ ╚████║███████╗   ██║   ██║     ██║  ██║██║  ██║██║ ╚████║   ██║   ╚██████╔╝██║ ╚═╝ ██║
-  ╚═╝  ╚═══╝╚══════╝   ╚═╝   ╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝    ╚═════╝ ╚═╝     ╚═╝
+  _   _ _____ _____ ____  _   _    _    _   _ _____ ___  __  __ 
+
+ | \ | | ____|_   _|  _ \| | | |  / \  | \ | |_   _/ _ \|  \/  |
+ |  \| |  _|   | | | |_) | |_| | / _ \ |  \| | | || | | | |\/| |
+ | |\  | |___  | | |  __/|  _  |/ ___ \| |\  | | || |_| | |  | |
+ |_| \_|_____| |_| |_|   |_| |_/_/   \_\_| \_| |_| \___/|_|  |_|
 """
         print(Fore.RED + Style.BRIGHT + logo)
         
@@ -32,13 +32,13 @@ class UIRenderer:
         ver_label = self.lang.get("version_label")
         
         if self.lang.lang_code == "ar":
-            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════")
-            print(Fore.YELLOW + Style.BRIGHT + f"     {dev_label}: godemhmd   |   {ver_label}: {self.version}   |   شبح الشبكة (NetPhantom)")
-            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════\n")
+            print(Fore.YELLOW + Style.BRIGHT + "  ==============================================================")
+            print(Fore.YELLOW + Style.BRIGHT + f"    {dev_label}: godemhmd  |  {ver_label}: {self.version}  |  شبح الشبكة")
+            print(Fore.YELLOW + Style.BRIGHT + "  ==============================================================\n")
         else:
-            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════")
-            print(Fore.YELLOW + Style.BRIGHT + f"     {dev_label}: godemhmd   |   {ver_label}: {self.version}   |   OSINT & Port Recon Framework")
-            print(Fore.YELLOW + Style.BRIGHT + f"  ════════════════════════════════════════════════════════════════════════════════════\n")
+            print(Fore.YELLOW + Style.BRIGHT + "  ==============================================================")
+            print(Fore.YELLOW + Style.BRIGHT + f"    {dev_label}: godemhmd  |  {ver_label}: {self.version}  |  OSINT & Port Recon")
+            print(Fore.YELLOW + Style.BRIGHT + "  ==============================================================\n")
 
     def print_section(self, section_key):
         title = self.lang.get(section_key)
