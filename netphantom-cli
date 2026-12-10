@@ -86,6 +86,7 @@ def show_menu(is_ar):
         print(Fore.WHITE + "   [20] الفحص الجماعي من ملف (Bulk File Scan)")
         print(Fore.WHITE + "   [21] فحص الاتصال والاستجابة (Ping Check)")
         print(Fore.WHITE + "   [22] تصدير آخر تقرير فحص (HTML / JSON / TXT)")
+        print(Fore.GREEN + "   [23] تشغيل واجهة الويب في المتصفح (Web UI)")
         print(Fore.YELLOW + "   [99] تبديل اللغة إلى الإنجليزية")
         print(Fore.RED + "   [0]  خروج")
     else:
@@ -115,6 +116,7 @@ def show_menu(is_ar):
         print(Fore.WHITE + "   [20] Bulk Target Scan from File")
         print(Fore.WHITE + "   [21] Ping & Connectivity Check")
         print(Fore.WHITE + "   [22] Export Last Scan Report (HTML / JSON / TXT)")
+        print(Fore.GREEN + "   [23] Launch Web Dashboard (Web UI)")
         print(Fore.YELLOW + "   [99] Switch Language to Arabic (التبديل إلى العربية)")
         print(Fore.RED + "   [0]  Exit")
 
@@ -137,6 +139,15 @@ def interactive_mode():
             continue
         elif choice == "0":
             break
+
+        if choice == "23":
+            import subprocess
+            print(Fore.CYAN + ("  [*] جاري تشغيل واجهة الويب على الرابط: http://127.0.0.1:5000 (اضغط Ctrl+C للإيقاف)" if is_ar else "  [*] Starting Web UI at http://127.0.0.1:5000 (Press Ctrl+C to stop)"))
+            try:
+                subprocess.run(["netphantom-web"])
+            except KeyboardInterrupt:
+                pass
+            continue
 
         if choice == "22":
             if not LAST_REPORT["data"]:
