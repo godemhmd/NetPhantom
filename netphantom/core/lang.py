@@ -1,7 +1,5 @@
 import json
 import os
-import arabic_reshaper
-from bidi.algorithm import get_display
 
 class LanguageManager:
     def __init__(self, lang_code="en"):
@@ -18,10 +16,7 @@ class LanguageManager:
             return {}
 
     def get(self, key, raw=False):
-        text = self.strings.get(key, key)
-        if self.lang_code == "ar" and not raw:
-            return self.format_arabic(text)
-        return text
+        return self.strings.get(key, key)
 
     def translate_value(self, value, raw=False):
         if value is None or value == "" or str(value).lower() == "none":
@@ -30,16 +25,8 @@ class LanguageManager:
             return self.get("val_true", raw=raw) if value else self.get("val_false", raw=raw)
         if str(value).lower() == "success":
             return self.get("val_success", raw=raw)
-        
-        text_val = str(value)
-        if self.lang_code == "ar" and not raw:
-            return self.format_arabic(text_val)
-        return text_val
+        return str(value)
 
     @staticmethod
     def format_arabic(text):
-        try:
-            reshaped = arabic_reshaper.reshape(str(text))
-            return get_display(reshaped)
-        except Exception:
-            return str(text)
+        return str(text)

@@ -88,7 +88,7 @@ def interactive_mode():
 
         if current_lang == "ar":
             print(Fore.CYAN + "  [1] " + Fore.WHITE + lang.format_arabic("بدء فحص جديد"))
-            print(Fore.CYAN + "  [2] " + Fore.WHITE + lang.format_arabic("تبديل اللغة إلى الإنجليزية (Switch to English)"))
+            print(Fore.CYAN + "  [2] " + Fore.WHITE + lang.format_arabic("تبديل اللغة إلى الإنجليزية"))
             print(Fore.CYAN + "  [0] " + Fore.RED + lang.format_arabic("خروج"))
             choice = input(Fore.YELLOW + "\n  >> " + lang.format_arabic("اختر رقماً: ")).strip()
         else:
